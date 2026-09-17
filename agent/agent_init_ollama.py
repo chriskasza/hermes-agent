@@ -10,13 +10,25 @@ from agent.process_transport import is_local_server
 def _configure_ollama_num_ctx(agent, _model_cfg, _config_context_length):
     # Ollama defaults num_ctx to 2048, so detect the max window and send num_ctx per request.
     # model.ollama_num_ctx overrides; model.context_length caps the detected value (VRAM).
+    # The override is an Ollama VRAM cap. A leftover value must not clamp a cloud
+    # session (#99943) or leak num_ctx into extra_body. Remote Ollama
+    # (provider=ollama) still applies.
     agent._ollama_num_ctx: int | None = None
+    _provider = str(getattr(agent, "provider", "") or "").strip().lower()
+    _is_ollama_runtime = _provider == "ollama" or is_local_server(agent.base_url, agent.provider)
     _override = _model_cfg.get("ollama_num_ctx") if isinstance(_model_cfg, dict) else None
     if _override is not None:
-        try:
-            agent._ollama_num_ctx = int(_override)
-        except (TypeError, ValueError):
-            _ra().logger.debug("Invalid ollama_num_ctx config value: %r", _override)
+        if _is_ollama_runtime:
+            try:
+                agent._ollama_num_ctx = int(_override)
+            except (TypeError, ValueError):
+                _ra().logger.debug("Invalid ollama_num_ctx config value: %r", _override)
+        else:
+            _ra().logger.info(
+                "Ignoring model.ollama_num_ctx=%r for non-local endpoint %s",
+                _override,
+                agent.base_url or f"provider={getattr(agent, 'provider', '')}",
+            )
     if agent._ollama_num_ctx is None and is_local_server(agent.base_url, agent.provider):
         try:
             # api_key may be a callable (Entra token provider); detection needs a string.
