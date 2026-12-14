@@ -206,6 +206,20 @@ class TestCompressorClampsToNumCtx:
         assert agent._ollama_num_ctx is None
         assert agent.context_compressor.context_length == 1_000_000
 
+    @pytest.mark.parametrize("provider", ["custom", "custom:home-ollama"])
+    def test_remote_ollama_on_a_custom_route_keeps_num_ctx(self, provider):
+        """A remote Ollama behind a public hostname is configured as a custom route
+        (`provider: ollama` resolves to `custom`). The custom profile sends num_ctx on
+        the wire, so the server serves that window and the compressor must follow it."""
+        agent = _build_agent(
+            {"agent": {}, "model": {"ollama_num_ctx": 65536}},
+            probed_ctx=262144,
+            base_url="https://ollama.example.com/v1",
+            provider=provider,
+        )
+        assert agent._ollama_num_ctx == 65536
+        assert agent.context_compressor.context_length == 65536
+
 
 class TestServedNumCtxSatisfiesTheFloor:
     """#100437: the 64K floor judges the window a local Ollama server actually serves. A Modelfile

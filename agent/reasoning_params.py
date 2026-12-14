@@ -79,7 +79,7 @@ def unset_reasoning_default(agent) -> dict | None:
         caps = None
     if caps is not None and caps.supports_reasoning is False:
         return None
-    # ``_ollama_num_ctx`` is only ever set for a server detected as Ollama (agent_init); Ollama
+    # ``_ollama_num_ctx`` is only ever set for a local server or a custom route (agent_init_ollama); Ollama
     # 400s ``reasoning_effort`` on a model pulled without the thinking capability.
     if getattr(agent, "_ollama_num_ctx", None) and not agent._ollama_supports_thinking_cached():
         return None
